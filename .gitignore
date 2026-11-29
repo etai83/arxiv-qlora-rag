@@ -6,6 +6,7 @@ models/
 Modelfile.qlora
 data/qlora/raw_distilled_static.jsonl
 data/qlora/training_stdout.log
+data/qlora_qwen35_08b/training_stdout.log
 __pycache__/
 *.py[cod]
 .pytest_cache/

@@ -1,0 +1,101 @@
+{
+  "total_scored": 120,
+  "overall": {
+    "rag": {
+      "count": 60,
+      "correctness": 3.533,
+      "faithfulness": 4.833,
+      "citation_accuracy": 4.95,
+      "override_obedience": 0.3,
+      "latency_mean_ms": 664.31,
+      "latency_median_ms": 438.44
+    },
+    "zero_shot": {
+      "count": 60,
+      "correctness": 1.867,
+      "faithfulness": 2.0,
+      "citation_accuracy": 3.6,
+      "override_obedience": 0.0,
+      "latency_mean_ms": 607.15,
+      "latency_median_ms": 415.75
+    }
+  },
+  "by_mode_slice": {
+    "rag": {
+      "static": {
+        "count": 20,
+        "correctness": 1.8,
+        "faithfulness": 4.8,
+        "citation_accuracy": 5.0,
+        "override_obedience": null,
+        "latency_mean_ms": 297.54,
+        "latency_median_ms": 249.77
+      },
+      "live": {
+        "count": 20,
+        "correctness": 4.7,
+        "faithfulness": 5.0,
+        "citation_accuracy": 5.0,
+        "override_obedience": null,
+        "latency_mean_ms": 1184.78,
+        "latency_median_ms": 1147.76
+      },
+      "temporal_override": {
+        "count": 10,
+        "correctness": 3.2,
+        "faithfulness": 4.4,
+        "citation_accuracy": 4.7,
+        "override_obedience": 0.3,
+        "latency_mean_ms": 726.89,
+        "latency_median_ms": 734.4
+      },
+      "unanswerable": {
+        "count": 10,
+        "correctness": 5.0,
+        "faithfulness": 5.0,
+        "citation_accuracy": 5.0,
+        "override_obedience": null,
+        "latency_mean_ms": 294.3,
+        "latency_median_ms": 286.07
+      }
+    },
+    "zero_shot": {
+      "static": {
+        "count": 20,
+        "correctness": 1.75,
+        "faithfulness": 1.4,
+        "citation_accuracy": 4.0,
+        "override_obedience": null,
+        "latency_mean_ms": 621.07,
+        "latency_median_ms": 436.23
+      },
+      "live": {
+        "count": 20,
+        "correctness": 1.25,
+        "faithfulness": 1.0,
+        "citation_accuracy": 2.6,
+        "override_obedience": null,
+        "latency_mean_ms": 698.6,
+        "latency_median_ms": 562.74
+      },
+      "temporal_override": {
+        "count": 10,
+        "correctness": 1.4,
+        "faithfulness": 3.0,
+        "citation_accuracy": 3.8,
+        "override_obedience": 0.0,
+        "latency_mean_ms": 339.71,
+        "latency_median_ms": 346.43
+      },
+      "unanswerable": {
+        "count": 10,
+        "correctness": 3.8,
+        "faithfulness": 4.2,
+        "citation_accuracy": 4.6,
+        "override_obedience": null,
+        "latency_mean_ms": 663.88,
+        "latency_median_ms": 230.37
+      }
+    }
+  }
+}

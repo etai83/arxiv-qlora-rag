@@ -85,6 +85,16 @@ def _build_behavior_counts(judge_rows: list[dict[str, Any]]) -> list[dict[str, A
     return out
 
 
+
+def _compact_model_comparison(raw: dict[str, Any]) -> dict[str, Any]:
+    """Drop per-prompt transcripts. The book charts use the aggregate blocks."""
+    compact = {key: value for key, value in raw.items() if key != "paired_items"}
+    training = compact.get("training")
+    if isinstance(training, dict):
+        compact["training"] = {key: value for key, value in training.items() if key != "log_entries"}
+    return compact
+
+
 def collect_book_payload(root: Path) -> dict[str, Any]:
     """Load all verified artifacts and compute compact visualization payloads."""
     env_manifest = json.loads((root / "corpus/env_manifest.json").read_text(encoding="utf-8"))
@@ -101,6 +111,18 @@ def collect_book_payload(root: Path) -> dict[str, Any]:
     qlora_dataset = json.loads((root / "data/qlora/dataset_manifest.json").read_text(encoding="utf-8"))
     qlora_train_manifest = json.loads((root / "data/qlora/train_manifest.json").read_text(encoding="utf-8"))
     qlora_training_log = read_jsonl(root / "data/qlora/training_log.jsonl")
+    qwen08_comparison = _compact_model_comparison(
+        json.loads((root / "eval/model_comparison_qwen35_08b.json").read_text(encoding="utf-8"))
+    )
+    qwen08_training = {
+        "manifest": json.loads(
+            (root / "data/qlora_qwen35_08b/train_manifest.json").read_text(encoding="utf-8")
+        ),
+        "selected_checkpoint": json.loads(
+            (root / "data/qlora_qwen35_08b/selected_checkpoint.json").read_text(encoding="utf-8")
+        ),
+        "log": read_jsonl(root / "data/qlora_qwen35_08b/training_log.jsonl"),
+    }
     ft_zs_outputs = {r["id"]: r for r in read_jsonl(root / "eval/outputs_zero_shot_ft.jsonl")}
     ft_rag_outputs = {r["id"]: r for r in read_jsonl(root / "eval/outputs_rag_ft.jsonl")}
     ft_judge35_by_key = {
@@ -320,6 +342,8 @@ def collect_book_payload(root: Path) -> dict[str, Any]:
             "manifest": qlora_train_manifest,
             "log": qlora_training_log,
         },
+        "qwen08_comparison": qwen08_comparison,
+        "qwen08_training": qwen08_training,
         "behavior": _build_behavior_counts(judge_rows),
         "rag_latency_split": rag_ret_by_slice,
         "calibration": {
@@ -666,7 +690,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       <div class="flex items-center gap-3">
         <a href="#page-1" data-nav-link="0" class="rounded-md border border-border bg-secondary px-2 py-1 font-mono text-xs hover:bg-accent transition-colors">↑ Agenda</a>
-        <span id="header-folio" class="font-mono text-xs text-muted-foreground hidden sm:inline">Page 1 / 12</span>
+        <span id="header-folio" class="font-mono text-xs text-muted-foreground hidden sm:inline">Page 1 / 13</span>
         <!-- Appearance Settings Disclosure (tri-state System / Light / Dark) -->
         <details id="appearance-popover" class="relative">
           <summary class="list-none cursor-pointer inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1.5 text-xs font-medium hover:bg-accent">
@@ -686,7 +710,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
     </div>
     <div class="h-0.5 bg-muted w-full">
-      <div id="reading-progress" class="h-full bg-primary transition-all duration-300" style="width: 8.33%"></div>
+      <div id="reading-progress" class="h-full bg-primary transition-all duration-300" style="width: 7.69%"></div>
     </div>
   </header>
 
@@ -707,15 +731,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <a href="#page-6" data-nav-link="5" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Chapter 5</div><div class="truncate">Rubric &amp; Judge Calibration</div></a>
         <a href="#page-7" data-nav-link="6" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Chapter 6</div><div class="truncate">Baselines &amp; Run Inspector</div></a>
         <a href="#page-8" data-nav-link="7" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Chapter 7</div><div class="truncate">QLoRA Fine-Tuning</div></a>
-        <a href="#page-9" data-nav-link="8" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Chapter 8</div><div class="truncate">Failure Analysis &amp; Roadmap</div></a>
+        <a href="#page-9" data-nav-link="8" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Chapter 8</div><div class="truncate">QLoRA on Qwen3.5 0.8B</div></a>
+        <a href="#page-10" data-nav-link="9" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Chapter 9</div><div class="truncate">Failure Analysis &amp; Roadmap</div></a>
         <div class="pt-2 mt-2 border-t border-border"></div>
-        <a href="#page-10" data-nav-link="9" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Appendix A</div><div class="truncate">Compute &amp; Orchestration</div></a>
-        <a href="#page-11" data-nav-link="10" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Appendix B</div><div class="truncate">3 Research Continuations</div></a>
-        <a href="#page-12" data-nav-link="11" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Appendix C</div><div class="truncate">Stronger Judge (Qwen3.5-9B)</div></a>
+        <a href="#page-11" data-nav-link="10" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Appendix A</div><div class="truncate">Compute &amp; Orchestration</div></a>
+        <a href="#page-12" data-nav-link="11" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Appendix B</div><div class="truncate">3 Research Continuations</div></a>
+        <a href="#page-13" data-nav-link="12" aria-current="false" class="block w-full text-left rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"><div class="font-mono text-[10px] opacity-75">Appendix C</div><div class="truncate">Stronger Judge (Qwen3.5-9B)</div></a>
       </nav>
       <div class="mt-4 pt-3 border-t border-border text-xs text-muted-foreground space-y-1">
         <div class="flex justify-between"><span>Cutoff T</span><span class="font-mono text-foreground">2025-01-01</span></div>
-        <div class="flex justify-between gap-2"><span>Base / FT LLMs</span><span class="font-mono text-foreground text-right">llama3.2:3b · llama3.2-qlora:3b</span></div>
+        <div class="flex justify-between gap-2"><span>Base / FT LLMs</span><span class="font-mono text-foreground text-right">llama3.2:3b · qwen3.5:0.8b</span></div>
         <div class="flex justify-between"><span>Judges</span><span class="font-mono text-foreground">qwen2.5:7b · qwen3.5:9b</span></div>
         <div class="flex justify-between"><span>Shortcut</span><span class="font-mono text-foreground">← / → keys</span></div>
       </div>
@@ -736,7 +761,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               Leakage-Safe Temporal RAG &amp; QLoRA on arXiv <span class="font-mono text-2xl sm:text-4xl">cs.CL</span>
             </h1>
             <p class="text-base sm:text-lg text-muted-foreground max-w-3xl">
-              Date-Split Corpus Construction, <code class="font-mono text-sm">bge-small-en-v1.5</code> Vector Ingestion, 60-Prompt 4-Slice Golden Benchmark, Calibrated Cross-Family Judging, Zero-Shot vs. RAG Baselines, and Pre-T QLoRA Fine-Tuning (<code class="font-mono text-sm">llama3.2-qlora:3b</code>).
+              Date-Split Corpus Construction, <code class="font-mono text-sm">bge-small-en-v1.5</code> Vector Ingestion, 60-Prompt 4-Slice Golden Benchmark, Calibrated Cross-Family Judging, Zero-Shot vs. RAG Baselines, and Pre-T QLoRA Fine-Tuning (<code class="font-mono text-sm">llama3.2-qlora:3b</code> and <code class="font-mono text-sm">qwen3.5-qlora:0.8b</code>).
             </p>
           </div>
 
@@ -747,7 +772,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <span class="font-mono text-xs text-muted-foreground">T = 2025-01-01 · 500 Abstracts · 240 Eval Runs</span>
             </div>
             <p class="drop-cap text-sm sm:text-base leading-relaxed text-foreground/90">
-              Evaluating Retrieval-Augmented Generation (RAG) and QLoRA adaptation requires strict separation between parametric pretraining knowledge and post-cutoff evidence. We select cutoff date <code class="font-mono text-xs">T = 2025-01-01</code>—strictly after <code class="font-mono text-xs">Llama-3.2-3B-Instruct</code>'s December 2023 training cutoff—and curate 300 pre-T (<code class="font-mono text-xs">static</code>) and 200 post-T (<code class="font-mono text-xs">live</code>) arXiv <code class="font-mono text-xs">cs.CL</code> abstracts with zero ID overlap. Under calibrated <code class="font-mono text-xs">Qwen3.5-9B</code> MLX judging (<strong>90.0%</strong> human exact match, $\kappa_w = 0.782$), Base RAG (<code class="font-mono text-xs">k=4</code>) lifts <code class="font-mono text-xs">live</code> correctness from <strong>1.00 to 4.85</strong> while maintaining <strong>5.00/5.00</strong> abstention on <code class="font-mono text-xs">unanswerable</code>, yet drops <code class="font-mono text-xs">static</code> to <strong>1.80</strong>. Fine-tuning a leakage-safe 4-bit MLX QLoRA adapter (<code class="font-mono text-xs">llama3.2-qlora:3b</code>, 1,060 pre-T train examples, checkpoint iter 400) yields <strong>+0.133</strong> pooled correctness (<strong>2.692 &rarr; 2.825</strong>, 95% CI <code class="font-mono text-xs">[-0.092, +0.358]</code>), surges on RAG <code class="font-mono text-xs">temporal_override</code> (<strong>3.60 &rarr; 4.80</strong>, override obedience <strong>0.50 &rarr; 0.80</strong>) and Zero-Shot <code class="font-mono text-xs">static</code> (<strong>1.15 &rarr; 1.60</strong>), and cuts latency <strong>2.5&times;</strong> (<strong>-1,078.9 ms</strong>), while exposing zero-shot overconfidence on unseen <code class="font-mono text-xs">live</code>/<code class="font-mono text-xs">unanswerable</code> prompts and terse <code class="font-mono text-xs">live</code> RAG omissions.
+              Evaluating Retrieval-Augmented Generation (RAG) and QLoRA adaptation requires strict separation between parametric pretraining knowledge and post-cutoff evidence. We select cutoff date <code class="font-mono text-xs">T = 2025-01-01</code>—strictly after <code class="font-mono text-xs">Llama-3.2-3B-Instruct</code>'s December 2023 training cutoff—and curate 300 pre-T (<code class="font-mono text-xs">static</code>) and 200 post-T (<code class="font-mono text-xs">live</code>) arXiv <code class="font-mono text-xs">cs.CL</code> abstracts with zero ID overlap. Under calibrated <code class="font-mono text-xs">Qwen3.5-9B</code> MLX judging (<strong>90.0%</strong> human exact match, $\kappa_w = 0.782$), Base RAG (<code class="font-mono text-xs">k=4</code>) lifts <code class="font-mono text-xs">live</code> correctness from <strong>1.00 to 4.85</strong> while maintaining <strong>5.00/5.00</strong> abstention on <code class="font-mono text-xs">unanswerable</code>, yet drops <code class="font-mono text-xs">static</code> to <strong>1.80</strong>. Fine-tuning a leakage-safe 4-bit MLX QLoRA adapter (<code class="font-mono text-xs">llama3.2-qlora:3b</code>, 1,060 pre-T train examples, checkpoint iter 400) yields <strong>+0.133</strong> pooled correctness (<strong>2.692 &rarr; 2.825</strong>, 95% CI <code class="font-mono text-xs">[-0.092, +0.358]</code>), surges on RAG <code class="font-mono text-xs">temporal_override</code> (<strong>3.60 &rarr; 4.80</strong>, override obedience <strong>0.50 &rarr; 0.80</strong>) and Zero-Shot <code class="font-mono text-xs">static</code> (<strong>1.15 &rarr; 1.60</strong>), and cuts latency <strong>2.5&times;</strong> (<strong>-1,078.9 ms</strong>), while exposing zero-shot overconfidence on unseen <code class="font-mono text-xs">live</code>/<code class="font-mono text-xs">unanswerable</code> prompts and terse <code class="font-mono text-xs">live</code> RAG omissions. A second run on <code class="font-mono text-xs">qwen3.5:0.8b-mlx</code> (batch size 1, fused checkpoint iter 600, judge <code class="font-mono text-xs">qwen3.5:9b</code> only) raises pooled correctness by <strong>+0.325</strong> (<strong>2.375 &rarr; 2.700</strong>, 95% CI <code class="font-mono text-xs">[+0.083, +0.575]</code>). That gain is zero-shot only; RAG stays at <strong>3.533</strong>.
             </p>
           </div>
 
@@ -793,20 +818,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-primary font-semibold">Chapter 7</span><span class="font-mono text-xs rounded-md bg-primary/10 px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 8 →</span></div>
                 <div><p class="font-serif text-base font-semibold group-hover:underline">QLoRA Fine-Tuning</p><p class="text-xs text-muted-foreground mt-0.5">llama3.2-qlora:3b vs. llama3.2:3b: loss curves, 95% CIs, hybrid routing &amp; 120-item diff explorer.</p></div>
               </a>
-              <a href="#page-9" data-nav-link="8" class="group cursor-pointer text-left rounded-xl border border-border bg-card p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
-                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Chapter 8</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 9 →</span></div>
+              <a href="#page-9" data-nav-link="8" class="group cursor-pointer text-left rounded-xl border border-primary/40 bg-card p-4 hover:bg-accent/60 hover:border-primary transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
+                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-primary font-semibold">Chapter 8</span><span class="font-mono text-xs rounded-md bg-primary/10 px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 9 →</span></div>
+                <div><p class="font-serif text-base font-semibold group-hover:underline">QLoRA on Qwen3.5 0.8B</p><p class="text-xs text-muted-foreground mt-0.5">qwen3.5-qlora:0.8b vs. qwen3.5:0.8b-mlx under qwen3.5:9b. Zero-shot gain, flat RAG, one judge.</p></div>
+              </a>
+              <a href="#page-10" data-nav-link="9" class="group cursor-pointer text-left rounded-xl border border-border bg-card p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
+                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Chapter 9</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 10 →</span></div>
                 <div><p class="font-serif text-base font-semibold group-hover:underline">Failure Analysis &amp; Roadmap</p><p class="text-xs text-muted-foreground mt-0.5">Master results table, 3 failure modes, and expected vs. measured QLoRA target.</p></div>
               </a>
-              <a href="#page-10" data-nav-link="9" class="group cursor-pointer text-left rounded-xl border border-dashed border-border bg-secondary/40 p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
-                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Appendix A</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 10 →</span></div>
+              <a href="#page-11" data-nav-link="10" class="group cursor-pointer text-left rounded-xl border border-dashed border-border bg-secondary/40 p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
+                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Appendix A</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 11 →</span></div>
                 <div><p class="font-serif text-base font-semibold group-hover:underline">Compute &amp; Subagent Orchestration</p><p class="text-xs text-muted-foreground mt-0.5">Mac mini M5 Pro (48 GB) Ollama + MLX QLoRA training setup and parallel subagent waves.</p></div>
               </a>
-              <a href="#page-11" data-nav-link="10" class="group cursor-pointer text-left rounded-xl border border-dashed border-border bg-secondary/40 p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
-                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Appendix B</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 11 →</span></div>
+              <a href="#page-12" data-nav-link="11" class="group cursor-pointer text-left rounded-xl border border-dashed border-border bg-secondary/40 p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
+                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Appendix B</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 12 →</span></div>
                 <div><p class="font-serif text-base font-semibold group-hover:underline">Three Research Continuations</p><p class="text-xs text-muted-foreground mt-0.5">Post-QLoRA roadmap: DPO abstention calibration, cross-encoder gating &amp; full-paper packing.</p></div>
               </a>
-              <a href="#page-12" data-nav-link="11" class="group cursor-pointer text-left rounded-xl border border-dashed border-border bg-secondary/40 p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
-                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Appendix C</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 12 →</span></div>
+              <a href="#page-13" data-nav-link="12" class="group cursor-pointer text-left rounded-xl border border-dashed border-border bg-secondary/40 p-4 hover:bg-accent/60 hover:border-primary/40 transition-colors flex flex-col justify-between gap-2 no-underline text-foreground">
+                <div class="flex items-center justify-between w-full"><span class="font-mono text-xs text-muted-foreground">Appendix C</span><span class="font-mono text-xs rounded-md bg-secondary px-2 py-0.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">Page 13 →</span></div>
                 <div><p class="font-serif text-base font-semibold group-hover:underline">Stronger Judge: Qwen3.5-9B vs. Qwen2.5-7B</p><p class="text-xs text-muted-foreground mt-0.5">Bottom-line verdict, QWK guide, speed/token telemetry (2.06× faster), and 34 discordant cases.</p></div>
               </a>
             </div>
@@ -815,7 +844,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <!-- Prologue Summary Chart -->
           <div class="rounded-xl border border-border bg-card p-5 space-y-2">
             <h3 class="font-serif text-lg font-semibold">Executive Comparison: Base vs. QLoRA (<code class="font-mono text-sm">Qwen3.5-9B</code> Judge)</h3>
-            <p class="text-xs text-muted-foreground">Correctness (1–5) across all 4 slices plus Override Obedience scaled to 5 points (e.g., 0.80 &times; 5 = 4.00) for Base vs. QLoRA.</p>
+            <p class="text-xs text-muted-foreground">Correctness (1–5) across all 4 slices plus Override Obedience scaled to 5 points (e.g., 0.80 &times; 5 = 4.00) for Base vs. QLoRA on Llama 3.2 3B. Chapter 8 reports the Qwen3.5 0.8B run under the same judge.</p>
             <div id="chart-p1-overview" class="w-full h-80"></div>
           </div>
         </section>
@@ -1567,10 +1596,117 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </section>
 
-        <!-- Page 9: Chapter 8 - Failure Analysis & QLoRA Roadmap -->
+        <!-- Page 9: Chapter 8 - QLoRA on Qwen3.5 0.8B -->
         <section id="page-9" data-page="8" class="book-page hidden space-y-6">
           <div class="border-b border-border pb-4">
-            <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Chapter 8 · Synthesis &amp; Expected vs. Measured QLoRA</p>
+            <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Chapter 8 · QLoRA on Qwen3.5 0.8B</p>
+            <h1 class="font-serif text-3xl font-bold mt-1">QLoRA Fine-Tuning: <code class="font-mono text-2xl">qwen3.5-qlora:0.8b</code> vs. <code class="font-mono text-2xl">qwen3.5:0.8b-mlx</code></h1>
+            <p class="text-sm text-muted-foreground mt-1">Same 1,060 / 120 pre-T rows and rank-16 recipe as Chapter 7, judged only by <code class="font-mono text-xs">qwen3.5:9b</code>. Batch size is 1. The fused adapter is saved iteration 600, not the unsaved best validation iteration 350.</p>
+          </div>
+
+          <div class="rounded-xl border-2 border-primary/40 bg-secondary/70 p-5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary">Bottom-Line Verdict</span>
+              <span id="p08b-badge" class="rounded-full bg-primary text-primary-foreground px-3 py-0.5 font-mono text-xs font-semibold">Pooled gain is significant</span>
+            </div>
+            <p id="p08b-verdict" class="font-serif text-lg font-semibold">Loading Qwen3.5 0.8B comparison…</p>
+            <p id="p08b-family-note" class="text-sm text-muted-foreground"></p>
+          </div>
+
+          <div id="p08b-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-border bg-card p-4 space-y-2">
+              <h3 class="font-serif text-lg font-semibold">Training Loss</h3>
+              <p id="p08b-loss-caption" class="text-xs text-muted-foreground">Dashed line: fused checkpoint. Dotted line: best validation loss, which was not saved.</p>
+              <div id="chart-p08b-loss-curve" class="w-full h-80"></div>
+            </div>
+            <div class="rounded-xl border border-border bg-card p-4 space-y-2">
+              <h3 class="font-serif text-lg font-semibold">Correctness by Slice</h3>
+              <p class="text-xs text-muted-foreground">Mean correctness (1–5) for base vs. fine-tune under <code class="font-mono">qwen3.5:9b</code>.</p>
+              <div id="chart-p08b-slice-comparison" class="w-full h-80"></div>
+            </div>
+            <div class="rounded-xl border border-border bg-card p-4 space-y-2">
+              <h3 class="font-serif text-lg font-semibold">Win, Tie, and Loss</h3>
+              <p class="text-xs text-muted-foreground">Prompt counts where the fine-tune correctness is higher, equal, or lower.</p>
+              <div id="chart-p08b-win-loss" class="w-full h-80"></div>
+            </div>
+            <div class="rounded-xl border border-border bg-card p-4 space-y-2">
+              <h3 class="font-serif text-lg font-semibold">Correctness Delta vs. Llama 3.2 3B</h3>
+              <p class="text-xs text-muted-foreground">Same judge (<code class="font-mono">qwen3.5:9b</code>). Positive means the fine-tune scored higher than its own base.</p>
+              <div id="chart-p08b-family-delta" class="w-full h-80"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h3 id="p08b-ci-caption" class="font-serif text-lg font-semibold">Bootstrap 95% Confidence Intervals</h3>
+            <p class="text-xs text-muted-foreground">Paired correctness delta, fine-tune minus base. One judge only, so this page has no second-judge table.</p>
+            <div tabindex="0" role="region" aria-labelledby="p08b-ci-caption" class="table-wrapper book-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bucket</th>
+                    <th>N</th>
+                    <th>Base</th>
+                    <th>QLoRA</th>
+                    <th>Delta</th>
+                    <th>95% CI</th>
+                    <th>Significant</th>
+                  </tr>
+                </thead>
+                <tbody id="p08b-ci-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h3 id="p08b-family-caption" class="font-serif text-lg font-semibold">Same Judge, Two Families</h3>
+            <div tabindex="0" role="region" aria-labelledby="p08b-family-caption" class="table-wrapper book-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bucket</th>
+                    <th>Llama base</th>
+                    <th>Llama FT</th>
+                    <th>Llama delta</th>
+                    <th>Llama significant</th>
+                    <th>0.8B base</th>
+                    <th>0.8B FT</th>
+                    <th>0.8B delta</th>
+                    <th>0.8B significant</th>
+                  </tr>
+                </thead>
+                <tbody id="p08b-family-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div class="rounded-xl border border-border bg-secondary/50 p-4 space-y-1.5">
+              <span class="font-mono font-semibold text-primary">Batch size 1</span>
+              <p>Batch size 4 runs out of memory. Qwen3.5 training uses the differentiable GatedDeltaNet path, and a batch of 4 at sequence length 2048 exceeds the Metal buffer (about 28 GB) on this 48 GB Mac mini. Rank 16, scale 2.0, dropout 0.05, 600 iterations, 24 layers, learning rate 1e-4, and the copied pre-T rows stay the same.</p>
+            </div>
+            <div class="rounded-xl border border-border bg-secondary/50 p-4 space-y-1.5">
+              <span class="font-mono font-semibold text-primary">Fused iter 600, not 350</span>
+              <p id="p08b-ckpt-note">Checkpoints save every 200 steps. The lowest validation loss among saved checkpoints is iteration 600. The best validation loss at any step is iteration 350, and that step was not saved.</p>
+            </div>
+            <div class="rounded-xl border border-border bg-secondary/50 p-4 space-y-1.5">
+              <span class="font-mono font-semibold text-primary">Qwen Modelfile, one judge</span>
+              <p>The served model <code class="font-mono">qwen3.5-qlora:0.8b</code> uses a Modelfile with <code class="font-mono">RENDERER qwen3.5</code> and <code class="font-mono">PARSER qwen3.5</code>. <code class="font-mono">build_modelfile</code> still writes the Llama chat template and was not used for this fuse. Scores use <code class="font-mono">qwen3.5:9b</code> only. Base weights are about 1.2 GB and the served fine-tune is about 1.5 GB. Those sizes stay off the Appendix A memory chart so the 9B judge is not mistaken for this model.</p>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-border bg-card p-5 space-y-2 text-sm">
+            <h3 class="font-serif text-lg font-semibold">Where the score moved</h3>
+            <p id="p08b-behavior" class="text-sm text-muted-foreground"></p>
+            <p id="p08b-override-note" class="text-sm text-muted-foreground"></p>
+          </div>
+        </section>
+
+        <!-- Page 10: Chapter 9 - Failure Analysis & QLoRA Roadmap -->
+        <section id="page-10" data-page="9" class="book-page hidden space-y-6">
+          <div class="border-b border-border pb-4">
+            <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Chapter 9 · Synthesis &amp; Expected vs. Measured QLoRA</p>
             <h1 class="font-serif text-3xl font-bold mt-1">Failure Analysis &amp; Expected vs. Measured QLoRA Impact</h1>
             <p class="text-sm text-muted-foreground mt-1">Master comparison table across Base (<code class="font-mono text-xs">llama3.2:3b</code>) and QLoRA (<code class="font-mono text-xs">llama3.2-qlora:3b</code>), baseline failure modes, and what QLoRA actually changed in Chapter 7.</p>
           </div>
@@ -1625,7 +1761,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <h3 class="font-serif text-lg font-semibold">Expected vs. Measured QLoRA Findings</h3>
               <div class="space-y-2 text-xs leading-relaxed">
                 <p><strong>What QLoRA Improved (Measured):</strong> Pooled correctness rose <code class="font-mono">+0.133</code> (<code class="font-mono">2.692 &rarr; 2.825</code>), RAG <code class="font-mono">temporal_override</code> surged <code class="font-mono">3.60 &rarr; 4.80</code> (obedience <code class="font-mono">0.50 &rarr; 0.80</code>, <code class="font-mono">10/10</code> cited), Zero-Shot <code class="font-mono">static</code> rose <code class="font-mono">1.15 &rarr; 1.60</code> (abstentions <code class="font-mono">18/20 &rarr; 0/20</code>), and mean latency dropped <strong>2.5&times;</strong> (<code class="font-mono">-1,078.9 ms</code>).</p>
-                <p><strong>What Still Needs Calibration:</strong> Unweighted pre-T QA training pushed Zero-Shot QLoRA toward always-answering (<code class="font-mono">live</code> faithfulness <code class="font-mono">4.80 &rarr; 1.40</code>, <code class="font-mono">unanswerable</code> <code class="font-mono">5.00 &rarr; 4.60</code>), and raw cosine routing (<code class="font-mono">tau=0.68</code>) only routed 1/20 <code class="font-mono">static</code> prompts to Zero-Shot. See Chapter 7 for full QLoRA diagnostics.</p>
+                <p><strong>What Still Needs Calibration:</strong> Unweighted pre-T QA training pushed Zero-Shot QLoRA toward always-answering (<code class="font-mono">live</code> faithfulness <code class="font-mono">4.80 &rarr; 1.40</code>, <code class="font-mono">unanswerable</code> <code class="font-mono">5.00 &rarr; 4.60</code>), and raw cosine routing (<code class="font-mono">tau=0.68</code>) only routed 1/20 <code class="font-mono">static</code> prompts to Zero-Shot. See Chapter 7 for the 3B diagnostics. Chapter 8 repeats the protocol on <code class="font-mono">qwen3.5:0.8b-mlx</code>.</p>
               </div>
               <div class="pt-2 border-t border-border font-mono text-[11px] text-muted-foreground">
                 Reproduce: <code class="text-foreground">uv run python main.py book &amp;&amp; uv run pytest -v</code>
@@ -1634,8 +1770,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </section>
 
-        <!-- Page 10: Appendix A - Compute & Subagent Orchestration -->
-        <section id="page-10" data-page="9" class="book-page hidden space-y-6">
+        <!-- Page 11: Appendix A - Compute & Subagent Orchestration -->
+        <section id="page-11" data-page="10" class="book-page hidden space-y-6">
           <div class="border-b border-border pb-4">
             <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Appendix A · Compute &amp; Orchestration</p>
             <h1 class="font-serif text-3xl font-bold mt-1">Mac mini M5 Pro Setup &amp; Parallel Subagent Fan-Out</h1>
@@ -1689,8 +1825,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </section>
 
-        <!-- Page 11: Appendix B - Three Research Continuations -->
-        <section id="page-11" data-page="10" class="book-page hidden space-y-6">
+        <!-- Page 12: Appendix B - Three Research Continuations -->
+        <section id="page-12" data-page="11" class="book-page hidden space-y-6">
           <div class="border-b border-border pb-4">
             <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Appendix B · Future Research Agenda</p>
             <h1 class="font-serif text-3xl font-bold mt-1">Three Research Continuations Beyond Baselines &amp; QLoRA v1</h1>
@@ -1792,8 +1928,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         </section>
 
-        <!-- Page 12: Appendix C - Stronger Judge Experiment (Qwen3.5-9B MLX vs. Qwen2.5-7B) -->
-        <section id="page-12" data-page="11" class="book-page hidden space-y-6">
+        <!-- Page 13: Appendix C - Stronger Judge Experiment (Qwen3.5-9B MLX vs. Qwen2.5-7B) -->
+        <section id="page-13" data-page="12" class="book-page hidden space-y-6">
           <div class="border-b border-border pb-4">
             <p class="font-mono text-xs uppercase tracking-wider text-muted-foreground">Appendix C · Stronger Cross-Family Judge Ablation</p>
             <h1 class="font-serif text-3xl font-bold mt-1">Qwen3.5-9B (MLX) vs. Qwen2.5-7B Judge Comparison</h1>
@@ -1930,7 +2066,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <button id="btn-prev-page" type="button" class="inline-flex items-center gap-2 rounded-lg border border-border bg-secondary px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-40 disabled:pointer-events-none">
             ← Previous Page
           </button>
-          <span id="footer-folio" class="font-serif italic text-sm text-muted-foreground">Page 1 of 12</span>
+          <span id="footer-folio" class="font-serif italic text-sm text-muted-foreground">Page 1 of 13</span>
           <button id="btn-next-page" type="button" class="inline-flex items-center gap-2 rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90 disabled:opacity-40 disabled:pointer-events-none">
             Next Page →
           </button>
@@ -1952,10 +2088,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       { idx: 5, label: "Chapter 5", title: "Rubric & Judge Calibration", desc: "48.3% -> 80.0% -> 90.0% exact agreement lift via CoT ordering & MLX judge." },
       { idx: 6, label: "Chapter 6", title: "Baselines & Run Inspector", desc: "240 Base vs. QLoRA runs, latency distributions, and 4-card prompt drilldown." },
       { idx: 7, label: "Chapter 7", title: "QLoRA Fine-Tuning", desc: "llama3.2-qlora:3b vs. llama3.2:3b: loss curves, 95% CIs, hybrid routing & 120-item diff explorer." },
-      { idx: 8, label: "Chapter 8", title: "Failure Analysis & Roadmap", desc: "Master results table, 3 failure modes, and expected vs. measured QLoRA target." },
-      { idx: 9, label: "Appendix A", title: "Compute & Orchestration", desc: "Mac mini M5 Pro user-space Ollama setup, MLX QLoRA training, and parallel subagents." },
-      { idx: 10, label: "Appendix B", title: "3 Research Continuations", desc: "Cross-encoder QLoRA gating, abstention/conflict DPO, and full-paper submodular RAG." },
-      { idx: 11, label: "Appendix C", title: "Stronger Judge (Qwen3.5-9B)", desc: "Bottom-line verdict, QWK guide, speed/token comparison, and 34 discordant cases." },
+      { idx: 8, label: "Chapter 8", title: "QLoRA on Qwen3.5 0.8B", desc: "qwen3.5-qlora:0.8b vs. qwen3.5:0.8b-mlx: loss curve, slice deltas, and the Llama 3B comparison." },
+      { idx: 9, label: "Chapter 9", title: "Failure Analysis & Roadmap", desc: "Master results table, 3 failure modes, and expected vs. measured QLoRA target." },
+      { idx: 10, label: "Appendix A", title: "Compute & Orchestration", desc: "Mac mini M5 Pro user-space Ollama setup, MLX QLoRA training, and parallel subagents." },
+      { idx: 11, label: "Appendix B", title: "3 Research Continuations", desc: "Cross-encoder QLoRA gating, abstention/conflict DPO, and full-paper submodular RAG." },
+      { idx: 12, label: "Appendix C", title: "Stronger Judge (Qwen3.5-9B)", desc: "Bottom-line verdict, QWK guide, speed/token comparison, and 34 discordant cases." },
     ];
 
     let currentPage = 0;
@@ -2347,6 +2484,80 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       }
 
       if (idx === 8) {
+        const q08 = DATA.qwen08_comparison;
+        const q08Train = DATA.qwen08_training;
+        const q08Sc = q08.score_comparison;
+        const trainLog = q08Train.log;
+        const trPts = trainLog.filter((r) => r.event === "train");
+        const valPts = trainLog.filter((r) => r.event === "val");
+        const selIter = q08Train.selected_checkpoint.selected_iter;
+        const bestIter = q08Train.manifest.best_iter;
+        Plotly.newPlot("chart-p08b-loss-curve", [
+          { x: trPts.map((r) => r.iter), y: trPts.map((r) => r.train_loss), name: "Train Loss", type: "scatter", mode: "lines+markers", line: { color: t.ragColor, width: 2 }, marker: { size: 4 } },
+          { x: valPts.map((r) => r.iter), y: valPts.map((r) => r.val_loss), name: "Validation Loss", type: "scatter", mode: "lines+markers", line: { color: t.roseColor, width: 2.5 }, marker: { size: 7 } },
+        ], baseLayout({
+          margin: { t: 36, r: 18, b: 48, l: 52 },
+          xaxis: { title: "Training Iteration", gridcolor: t.gridColor },
+          yaxis: { title: "Cross-Entropy Loss", range: [0.3, 2.45], gridcolor: t.gridColor },
+          legend: { orientation: "h", y: 1.14 },
+          shapes: [
+            { type: "line", x0: bestIter, x1: bestIter, y0: 0.3, y1: 2.3, line: { color: t.roseColor, width: 1.5, dash: "dot" } },
+            { type: "line", x0: selIter, x1: selIter, y0: 0.3, y1: 2.3, line: { color: t.greenColor, width: 2, dash: "dash" } },
+          ],
+        }), PLOT_CONFIG);
+
+        const buckets = [
+          ["zero_shot", "static", "ZS · Static"],
+          ["zero_shot", "live", "ZS · Live"],
+          ["zero_shot", "temporal_override", "ZS · Override"],
+          ["zero_shot", "unanswerable", "ZS · Unansw."],
+          ["rag", "static", "RAG · Static"],
+          ["rag", "live", "RAG · Live"],
+          ["rag", "temporal_override", "RAG · Override"],
+          ["rag", "unanswerable", "RAG · Unansw."],
+        ];
+        const baseY = buckets.map(([m, s]) => q08Sc.base.by_mode_slice[m][s].correctness);
+        const ftY = buckets.map(([m, s]) => q08Sc.ft.by_mode_slice[m][s].correctness);
+        Plotly.newPlot("chart-p08b-slice-comparison", [
+          { x: buckets.map((b) => b[2]), y: baseY, name: "Base 0.8B", type: "bar", marker: { color: t.zsColor }, text: baseY.map((v) => v.toFixed(2)), textposition: "outside", cliponaxis: false },
+          { x: buckets.map((b) => b[2]), y: ftY, name: "QLoRA 0.8B", type: "bar", marker: { color: t.greenColor }, text: ftY.map((v) => v.toFixed(2)), textposition: "outside", cliponaxis: false },
+        ], baseLayout({
+          barmode: "group",
+          margin: { t: 36, r: 12, b: 72, l: 48 },
+          xaxis: { tickangle: -28, automargin: true },
+          yaxis: { title: "Mean Correctness (1–5)", range: [0, 6.4], gridcolor: t.gridColor },
+          legend: { orientation: "h", y: 1.16 },
+        }), PLOT_CONFIG);
+
+        const wl = q08.win_loss.by_mode_slice;
+        Plotly.newPlot("chart-p08b-win-loss", [
+          { x: buckets.map((b) => b[2]), y: buckets.map(([m, s]) => wl[m][s].improved), name: "Improved", type: "bar", marker: { color: t.greenColor } },
+          { x: buckets.map((b) => b[2]), y: buckets.map(([m, s]) => wl[m][s].tied), name: "Tied", type: "bar", marker: { color: t.zsColor } },
+          { x: buckets.map((b) => b[2]), y: buckets.map(([m, s]) => wl[m][s].regressed), name: "Regressed", type: "bar", marker: { color: t.roseColor } },
+        ], baseLayout({
+          barmode: "stack",
+          margin: { t: 36, r: 12, b: 72, l: 48 },
+          xaxis: { tickangle: -28, automargin: true },
+          yaxis: { title: "Prompt Count", range: [0, 24], gridcolor: t.gridColor },
+          legend: { orientation: "h", y: 1.16 },
+        }), PLOT_CONFIG);
+
+        const llamaCi = DATA.model_comparison.bootstrap_cis;
+        const qCi = q08.bootstrap_cis;
+        const famKeys = ["pooled_all", "zero_shot_all", "rag_all"];
+        const famNames = ["Pooled", "Zero-Shot", "RAG"];
+        Plotly.newPlot("chart-p08b-family-delta", [
+          { x: famNames, y: famKeys.map((k) => llamaCi[k].delta_mean), name: "Llama 3.2 3B", type: "bar", marker: { color: t.ragColor }, text: famKeys.map((k) => llamaCi[k].delta_mean.toFixed(3)), textposition: "outside", cliponaxis: false },
+          { x: famNames, y: famKeys.map((k) => qCi[k].delta_mean), name: "Qwen3.5 0.8B", type: "bar", marker: { color: t.greenColor }, text: famKeys.map((k) => qCi[k].delta_mean.toFixed(3)), textposition: "outside", cliponaxis: false },
+        ], baseLayout({
+          barmode: "group",
+          margin: { t: 36, r: 12, b: 48, l: 52 },
+          yaxis: { title: "Correctness Delta", range: [-0.2, 1.05], zeroline: true, gridcolor: t.gridColor },
+          legend: { orientation: "h", y: 1.16 },
+        }), PLOT_CONFIG);
+      }
+
+      if (idx === 9) {
         const sc = DATA.model_comparison.score_comparison;
         const axes = ["Static Recall", "Live Freshness", "Override Obed (×5)", "Abstention Safety", "Citation Discipline"];
         const profile = (block, mode) => [
@@ -2370,7 +2581,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }), PLOT_CONFIG);
       }
 
-      if (idx === 9) {
+      if (idx === 10) {
         const models = DATA.env.models;
         const llamaGb = models.find((m) => m.name === "llama3.2:3b")?.size_gb ?? 2.02;
         const qloraGb = models.find((m) => m.name.includes("qlora"))?.size_gb ?? 2.80;
@@ -2408,7 +2619,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }), PLOT_CONFIG);
       }
 
-      if (idx === 10) {
+      if (idx === 11) {
         const axes = ["Static (20)", "Live (20)", "Override (10)", "Unansw. (10)", "Deep Table QA"];
         Plotly.newPlot("chart-appb-impact", [
           { x: axes, y: [1.80, 4.85, 3.60, 5.00, 1.50], name: "Base RAG (Qwen3.5-9B)", type: "bar", marker: { color: t.zsColor } },
@@ -2445,7 +2656,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }), PLOT_CONFIG);
       }
 
-      if (idx === 11) {
+      if (idx === 12) {
         const jc = DATA.judge_comparison;
         const op = jc.operational;
         const baseOp = op.base;
@@ -2683,7 +2894,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         { k: "Date-Split Corpus", v: "500 Abstracts", s: "300 static (<T) · 200 live (>=T) · 0 overlap" },
         { k: "Golden Benchmark", v: "60 Prompts", s: "20 static · 20 live · 10 override · 10 unansw." },
         {
-          k: "QLoRA vs. Base (Q3.5)",
+          k: "Llama 3B QLoRA (Q3.5)",
           v: `${sc.ft.overall.pooled_all.correctness.toFixed(2)} vs. ${sc.base.overall.pooled_all.correctness.toFixed(2)}`,
           s: `RAG Override ${sc.ft.by_mode_slice.rag.temporal_override.correctness.toFixed(2)} vs. ${sc.base.by_mode_slice.rag.temporal_override.correctness.toFixed(2)} · 2.5× faster`,
         },
@@ -2920,7 +3131,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("inspector-next").addEventListener("click", () => renderInspector(Math.min(DATA.runs.length - 1, Number(sel.value) + 1)));
       renderInspector(40); // Default to temporal_override g41 SOLAR
 
-      // Page 9 (Chapter 8): Master Table (Base vs. QLoRA)
+      // Page 10 (Chapter 9): Master Table (Base vs. QLoRA)
       const bms = DATA.results.by_mode_slice;
       const ov = DATA.results.overall;
       const bms35 = DATA.judge_comparison.benchmark_shift.cand.by_mode_slice;
@@ -2968,6 +3179,99 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </tr>`
         )
         .join("");
+
+      // Page 9 (Chapter 8): Qwen3.5 0.8B QLoRA
+      const q08 = DATA.qwen08_comparison;
+      const q08Train = DATA.qwen08_training;
+      const q08Ci = q08.bootstrap_cis;
+      const q08Sc = q08.score_comparison;
+      const q08Wl = q08.win_loss.overall;
+      const llamaCi = mc.bootstrap_cis;
+      const fmtSigned = (v) => `${v > 0 ? "+" : ""}${Number(v).toFixed(3)}`;
+      const fmtCi = (pair) => `[${fmtSigned(pair[0])}, ${fmtSigned(pair[1])}]`;
+      const sigWord = (flag) => (flag ? "yes" : "no");
+      document.getElementById("p08b-badge").textContent = q08Ci.pooled_all.statistically_significant
+        ? `Pooled ${fmtSigned(q08Ci.pooled_all.delta_mean)} · significant`
+        : `Pooled ${fmtSigned(q08Ci.pooled_all.delta_mean)} · not significant`;
+      document.getElementById("p08b-verdict").textContent =
+        `Fine-tuning helped. Pooled correctness moved from ${q08Ci.pooled_all.base_mean.toFixed(3)} to ${q08Ci.pooled_all.ft_mean.toFixed(3)} (${fmtSigned(q08Ci.pooled_all.delta_mean)}, 95% CI ${fmtCi(q08Ci.pooled_all.ci95)}). The gain is zero-shot only: ${q08Ci.zero_shot_all.base_mean.toFixed(3)} to ${q08Ci.zero_shot_all.ft_mean.toFixed(3)} (${fmtSigned(q08Ci.zero_shot_all.delta_mean)}). RAG stayed at ${q08Ci.rag_all.ft_mean.toFixed(3)} (delta ${fmtSigned(q08Ci.rag_all.delta_mean)}, CI ${fmtCi(q08Ci.rag_all.ci95)}). ${q08Wl.improved} prompts improved, ${q08Wl.tied} tied, and ${q08Wl.regressed} regressed.`;
+      document.getElementById("p08b-family-note").textContent =
+        `Under the same judge, Llama 3.2 3B pooled moved ${llamaCi.pooled_all.base_mean.toFixed(3)} to ${llamaCi.pooled_all.ft_mean.toFixed(3)} (${fmtSigned(llamaCi.pooled_all.delta_mean)}, CI ${fmtCi(llamaCi.pooled_all.ci95)}, ${llamaCi.pooled_all.statistically_significant ? "significant" : "not significant"}). Fine-tuned 0.8B zero-shot matches fine-tuned 3B zero-shot (both ${q08Ci.zero_shot_all.ft_mean.toFixed(3)}). Fine-tuned 0.8B pooled ${q08Ci.pooled_all.ft_mean.toFixed(3)} sits just above the 3B base ${llamaCi.pooled_all.base_mean.toFixed(3)} and below fine-tuned 3B ${llamaCi.pooled_all.ft_mean.toFixed(3)}, because RAG did not move.`;
+      const q08Kpis = [
+        {
+          k: "Pooled Correctness (N=120)",
+          v: `${q08Ci.pooled_all.ft_mean.toFixed(3)} vs. ${q08Ci.pooled_all.base_mean.toFixed(3)}`,
+          s: `Delta ${fmtSigned(q08Ci.pooled_all.delta_mean)} · 95% CI ${fmtCi(q08Ci.pooled_all.ci95)} · ${q08Wl.improved} improved / ${q08Wl.regressed} regressed`,
+        },
+        {
+          k: "Zero-Shot Correctness",
+          v: `${q08Ci.zero_shot_all.ft_mean.toFixed(3)} vs. ${q08Ci.zero_shot_all.base_mean.toFixed(3)}`,
+          s: `Delta ${fmtSigned(q08Ci.zero_shot_all.delta_mean)} · 95% CI ${fmtCi(q08Ci.zero_shot_all.ci95)} · ${sigWord(q08Ci.zero_shot_all.statistically_significant)}`,
+        },
+        {
+          k: "RAG Correctness",
+          v: `${q08Ci.rag_all.ft_mean.toFixed(3)} vs. ${q08Ci.rag_all.base_mean.toFixed(3)}`,
+          s: `Delta ${fmtSigned(q08Ci.rag_all.delta_mean)} · 95% CI ${fmtCi(q08Ci.rag_all.ci95)} · ${sigWord(q08Ci.rag_all.statistically_significant)}`,
+        },
+        {
+          k: "Fused Checkpoint",
+          v: `Iter ${q08Train.selected_checkpoint.selected_iter}`,
+          s: `val ${q08Train.selected_checkpoint.selected_val_loss} · best unsaved iter ${q08Train.manifest.best_iter} (val ${q08Train.manifest.best_val_loss}) · ${(q08Train.manifest.wall_time_s / 60).toFixed(1)} min`,
+        },
+      ];
+      document.getElementById("p08b-kpis").innerHTML = q08Kpis
+        .map(
+          (item) => `<div class="rounded-xl border border-border bg-card p-4 shadow-sm"><p class="font-mono text-[11px] text-muted-foreground">${escapeHtml(item.k)}</p><p class="font-serif text-2xl font-bold mt-1">${escapeHtml(item.v)}</p><p class="text-xs text-muted-foreground mt-1">${escapeHtml(item.s)}</p></div>`
+        )
+        .join("");
+      document.getElementById("p08b-ci-tbody").innerHTML = Object.entries(q08Ci)
+        .map(([bucket, c]) => `<tr>
+            <th class="font-mono text-xs">${escapeHtml(bucket)}</th>
+            <td data-label="N" class="font-mono text-xs">${c.n}</td>
+            <td data-label="Base" class="font-mono text-xs">${c.base_mean.toFixed(3)}</td>
+            <td data-label="QLoRA" class="font-mono text-xs font-semibold">${c.ft_mean.toFixed(3)}</td>
+            <td data-label="Delta" class="font-mono text-xs font-semibold">${fmtSigned(c.delta_mean)}</td>
+            <td data-label="95% CI" class="font-mono text-xs">${escapeHtml(fmtCi(c.ci95))}</td>
+            <td data-label="Significant" class="font-mono text-xs">${c.statistically_significant ? '<span class="rounded bg-primary text-primary-foreground px-1.5 py-0.5">YES</span>' : "no"}</td>
+          </tr>`)
+        .join("");
+      const famRows = [
+        ["pooled_all", "Pooled"],
+        ["zero_shot_all", "Zero-shot"],
+        ["rag_all", "RAG"],
+      ];
+      document.getElementById("p08b-family-tbody").innerHTML = famRows
+        .map(([key, label]) => {
+          const a = llamaCi[key];
+          const b = q08Ci[key];
+          return `<tr>
+            <th class="font-mono text-xs whitespace-nowrap">${escapeHtml(label)}</th>
+            <td data-label="Llama 3B Base" class="font-mono text-xs">${a.base_mean.toFixed(3)}</td>
+            <td data-label="Llama 3B FT" class="font-mono text-xs">${a.ft_mean.toFixed(3)}</td>
+            <td data-label="Llama Delta" class="font-mono text-xs">${fmtSigned(a.delta_mean)}</td>
+            <td data-label="Llama CI excludes 0" class="font-mono text-xs">${a.statistically_significant ? "yes" : "no"}</td>
+            <td data-label="0.8B Base" class="font-mono text-xs">${b.base_mean.toFixed(3)}</td>
+            <td data-label="0.8B FT" class="font-mono text-xs font-semibold">${b.ft_mean.toFixed(3)}</td>
+            <td data-label="0.8B Delta" class="font-mono text-xs font-semibold">${fmtSigned(b.delta_mean)}</td>
+            <td data-label="0.8B CI excludes 0" class="font-mono text-xs">${b.statistically_significant ? "yes" : "no"}</td>
+          </tr>`;
+        })
+        .join("");
+      const zsUn = q08.behavior_shift.by_mode_slice.zero_shot.unanswerable;
+      const ragBeh = q08.behavior_shift.by_mode.rag;
+      const hy = q08.hybrid_routing.default_comparison;
+      document.getElementById("p08b-behavior").textContent =
+        `Zero-shot unanswerable abstentions moved from ${zsUn.base.abstained}/10 to ${zsUn.ft.abstained}/10. RAG abstentions moved from ${ragBeh.base.abstained} to ${ragBeh.ft.abstained} of 60. At cosine threshold ${hy.tau}, hybrid correctness moved from ${hy.base.overall.correctness.toFixed(3)} to ${hy.ft.overall.correctness.toFixed(3)}. Mean latency delta is ${q08Sc.overall_delta.pooled_all.latency_mean_ms.toFixed(1)} ms pooled, ${q08Sc.overall_delta.zero_shot.latency_mean_ms.toFixed(1)} ms zero-shot, and ${q08Sc.overall_delta.rag.latency_mean_ms.toFixed(1)} ms RAG.`;
+      const obBase = q08Sc.base.by_mode_slice.rag.temporal_override.override_obedience;
+      const obFt = q08Sc.ft.by_mode_slice.rag.temporal_override.override_obedience;
+      const llamaObBase = sc.base.by_mode_slice.rag.temporal_override.override_obedience;
+      const llamaObFt = sc.ft.by_mode_slice.rag.temporal_override.override_obedience;
+      document.getElementById("p08b-override-note").textContent =
+        `RAG temporal-override obedience moved from ${obBase.toFixed(2)} to ${obFt.toFixed(2)} (delta ${(obFt - obBase).toFixed(2)}). The Llama 3.2 3B run under the same judge moved from ${llamaObBase.toFixed(2)} to ${llamaObFt.toFixed(2)}. The 0.8B adapter did not pick up that override gain.`;
+      document.getElementById("p08b-loss-caption").textContent =
+        `Dashed line: fused checkpoint, iteration ${q08Train.selected_checkpoint.selected_iter} (validation loss ${q08Train.selected_checkpoint.selected_val_loss}). Dotted line: best validation loss ${q08Train.manifest.best_val_loss} at iteration ${q08Train.manifest.best_iter}, which was not saved.`;
+      document.getElementById("p08b-ckpt-note").textContent =
+        `Checkpoints save every ${q08Train.manifest.config.save_every} steps. The fused adapter is iteration ${q08Train.selected_checkpoint.selected_iter} (validation loss ${q08Train.selected_checkpoint.selected_val_loss}), the best saved checkpoint. The best validation loss at any step is ${q08Train.manifest.best_val_loss} at iteration ${q08Train.manifest.best_iter}, and that step was not saved. Trainable parameters are ${q08Train.manifest.trainable_params.percent}% (${q08Train.manifest.trainable_params.trainable_millions}M / ${q08Train.manifest.trainable_params.total_millions}M). Wall time was ${q08Train.manifest.wall_time_s.toFixed(1)} s.`;
 
       // Page 8 (Chapter 7): QLoRA Fine-Tuning Experiment
       const qMan = DATA.qlora_training.manifest;

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,19 @@ def _openai_compat_endpoint(base_url: str) -> str:
     return f"{stripped}/v1/chat/completions"
 
 
+def generator_think_setting(model: str) -> bool | None:
+    """Return False when the model would spend the token budget on hidden reasoning."""
+    name = model.lower()
+    if "qwen3" in name or "gemma4" in name:
+        return False
+    return None
+
+
+def _strip_think(text: str) -> str:
+    """Remove `<think>...</think>` blocks and strip the result."""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE).strip()
+
+
 def _generate_answer(
     client: httpx.Client,
     *,
@@ -79,17 +93,30 @@ def _generate_answer(
         data = response.json()
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         choices = data.get("choices") or [{}]
-        content = str(choices[0].get("message", {}).get("content") or "").strip()
+        content = _strip_think(str(choices[0].get("message", {}).get("content") or ""))
         return content, round(elapsed_ms, 2)
 
-    data = ollama_chat(
-        client,
-        model=model,
-        messages=messages,
-        options=GENERATION_OPTIONS,
-    )
+    think = generator_think_setting(model)
+    try:
+        data = ollama_chat(
+            client,
+            model=model,
+            messages=messages,
+            options=GENERATION_OPTIONS,
+            think=think,
+        )
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 400 or think is None:
+            raise
+        data = ollama_chat(
+            client,
+            model=model,
+            messages=messages,
+            options=GENERATION_OPTIONS,
+            think=None,
+        )
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    content = str(data.get("message", {}).get("content", "")).strip()
+    content = _strip_think(str(data.get("message", {}).get("content", "")))
     return content, round(elapsed_ms, 2)
 
 

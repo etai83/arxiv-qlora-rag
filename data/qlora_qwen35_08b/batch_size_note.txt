@@ -1,0 +1,1 @@
+batch_size is 1, not 4. Qwen3.5 training uses the differentiable GatedDeltaNet path (use_kernel=False), which OOMs at batch 4 and max_seq 2048 on this 48GB M5 Pro (Metal max buffer 28GB). A 1-step smoke at batch 1 succeeded. Rank, scale, dropout, iters 600, num_layers 24, lr 1e-4, and the training rows are unchanged.
