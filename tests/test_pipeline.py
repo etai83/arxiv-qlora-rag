@@ -249,7 +249,7 @@ def test_helpers_and_verdict_normalization() -> None:
 
 
 def test_build_experiment_book(tmp_path: Path) -> None:
-    """Verify experiment_book.html builds cleanly with all 13 book pages and embedded payload."""
+    """Verify experiment_book.html builds cleanly with all 14 book pages and embedded payload."""
     from src.build_book import build_book
 
     if not (ROOT / "eval" / "judge_scores.jsonl").exists():
@@ -272,6 +272,10 @@ def test_build_experiment_book(tmp_path: Path) -> None:
         "chart-p08b-slice-comparison",
         "chart-p08b-win-loss",
         "chart-p08b-family-delta",
+        "chart-p8g-loss-curve",
+        "chart-p8g-slice-comparison",
+        "chart-p8g-win-loss",
+        "chart-p8g-family-delta",
         "chart-appc-judge-human",
         "chart-appc-slice-deltas",
         "chart-appc-speed-tokens",
@@ -291,7 +295,7 @@ def test_build_experiment_book(tmp_path: Path) -> None:
         "How to Read These Judge Metrics",
     ):
         assert marker in html
-    for page_idx in range(13):
+    for page_idx in range(14):
         assert f'data-page="{page_idx}"' in html
         page_num = page_idx + 1
         assert f'id="page-{page_num}"' in html
@@ -319,6 +323,15 @@ def test_build_experiment_book(tmp_path: Path) -> None:
     assert "paired_items" not in payload["qwen08_comparison"]
     assert payload["qwen08_training"]["selected_checkpoint"]["selected_iter"] == 600
     assert payload["qwen08_training"]["manifest"]["config"]["batch_size"] == 1
+    assert payload["gemma4_comparison"]["labels"]["base"] == "gemma4:e2b-mlx"
+    assert payload["gemma4_comparison"]["labels"]["ft"] == "gemma4-qlora:e2b"
+    assert payload["gemma4_comparison"]["labels"]["judge"] == "qwen3.5:9b"
+    assert payload["gemma4_comparison"]["bootstrap_cis"]["pooled_all"]["delta_mean"] == pytest.approx(0.008)
+    assert payload["gemma4_comparison"]["bootstrap_cis"]["pooled_all"]["statistically_significant"] is False
+    assert payload["gemma4_comparison"]["win_loss"]["overall"]["n"] == 120
+    assert "paired_items" not in payload["gemma4_comparison"]
+    assert payload["gemma4_training"]["selected_checkpoint"]["selected_iter"] == 400
+    assert payload["gemma4_training"]["manifest"]["config"]["batch_size"] == 4
 
 
 def test_judge_comparison_artifacts() -> None:

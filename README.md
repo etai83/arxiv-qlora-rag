@@ -4,7 +4,7 @@ Leakage-safe temporal RAG benchmark on arXiv `cs.CL` running locally on an **App
 
 ---
 
-## Start Here: Interactive 13-Page Experiment Book (`experiment_book.html`)
+## Start Here: Interactive 14-Page Experiment Book (`experiment_book.html`)
 
 > [!IMPORTANT]
 > **Best way to review this experiment and all results:** open **[`experiment_book.html`](experiment_book.html)**.
@@ -22,7 +22,7 @@ Leakage-safe temporal RAG benchmark on arXiv `cs.CL` running locally on an **App
    uv run python main.py book
    ```
 
-### Book Structure (13 Pages + Clickable Agenda)
+### Book Structure (14 Pages + Clickable Agenda)
 
 | Page | Section | What You Will Find |
 | :--- | :--- | :--- |
@@ -35,10 +35,11 @@ Leakage-safe temporal RAG benchmark on arXiv `cs.CL` running locally on an **App
 | **Page 7** | **Ch. 6: Baselines & Judge Agreement** | Zero-shot vs RAG (`k=4`) scores, latency breakdown, 20-sample blind human agreement |
 | **Page 8** | **Ch. 7: QLoRA Fine-Tuning (`llama3.2-qlora:3b` vs. `llama3.2:3b`)** | MLX 4-bit QLoRA training telemetry, head-to-head scores & bootstrap CIs, win/tie/loss matrix, behavioral shift, and post-hoc hybrid routing |
 | **Page 9** | **Ch. 8: QLoRA on Qwen3.5 0.8B (`qwen3.5-qlora:0.8b` vs. `qwen3.5:0.8b-mlx`)** | Same pre-T rows, batch size 1, fused iter 600, one judge (`qwen3.5:9b`). Pooled +0.325 is significant and zero-shot only; RAG is flat |
-| **Page 10** | **Ch. 9: Failure Modes & Expected vs. Measured Roadmap** | Master comparison table, citation/omission/override failure modes, and expected vs. measured QLoRA impact |
-| **Page 11** | **Appendix A: Hardware & Sub-Agent Trace** | Mac mini M5 Pro runtime telemetry, Ollama throughput, and 9-agent execution trace |
-| **Page 12** | **Appendix B: 3 Future Research Directions** | Temporal DPO/ORPO, Abstention-Calibrated QLoRA, and Cross-Family Judge Distillation |
-| **Page 13** | **Appendix C: Stronger Judge (Qwen3.5-9B vs. Qwen2.5-7B)** | MLX `nvfp4` evaluation calibration, human agreement lift (`80.0% -> 90.0%`), and discordance analysis |
+| **Page 10** | **Ch. 9: QLoRA on Gemma 4 E2B (`gemma4-qlora:e2b` vs. `gemma4:e2b-mlx`)** | Same pre-T rows, batch size 4, fused iter 400, one judge (`qwen3.5:9b`). Pooled +0.008, 95% CI includes zero; RAG stays at 3.850. Fine-tuned answers come from an MLX shim |
+| **Page 11** | **Ch. 10: Failure Modes & Expected vs. Measured Roadmap** | Master comparison table, citation/omission/override failure modes, and expected vs. measured QLoRA impact |
+| **Page 12** | **Appendix A: Hardware & Sub-Agent Trace** | Mac mini M5 Pro runtime telemetry, Ollama throughput, and 9-agent execution trace |
+| **Page 13** | **Appendix B: 3 Future Research Directions** | Temporal DPO/ORPO, Abstention-Calibrated QLoRA, and Cross-Family Judge Distillation |
+| **Page 14** | **Appendix C: Stronger Judge (Qwen3.5-9B vs. Qwen2.5-7B)** | MLX `nvfp4` evaluation calibration, human agreement lift (`80.0% -> 90.0%`), and discordance analysis |
 
 ---
 
@@ -257,12 +258,12 @@ src/
   train_qlora.py                  # MLX QLoRA trainer, adapter fuser & Modelfile builder
   compare_models.py               # Base vs QLoRA comparator, bootstrap CIs & hybrid sim
   metrics.py                      # Summary tables + human-agreement evaluator
-  build_book.py                   # Generates interactive Tailwind/shadcn/Plotly experiment book (13 pages)
+  build_book.py                   # Generates interactive Tailwind/shadcn/Plotly experiment book (14 pages)
 tests/
   test_pipeline.py                # Corpus, retrieval, golden-set, blind-sample, agreement tests
   test_compare_models.py          # QLoRA comparison, bootstrap CI & hybrid routing tests
 main.py                           # Unified CLI entrypoint
-experiment_book.html              # Self-contained 13-page interactive book (Chapters 1-9 + Appendices A-C)
+experiment_book.html              # Self-contained 14-page interactive book (Chapters 1-10 + Appendices A-C)
 notes.md                          # Error analysis & empirical QLoRA results
 ```
 

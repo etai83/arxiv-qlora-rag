@@ -1,0 +1,3 @@
+FROM models/gemma4_e2b_qlora_fused
+RENDERER gemma4
+PARSER gemma4
