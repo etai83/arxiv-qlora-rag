@@ -249,7 +249,7 @@ def test_helpers_and_verdict_normalization() -> None:
 
 
 def test_build_experiment_book(tmp_path: Path) -> None:
-    """Verify experiment_book.html builds cleanly with all 12 book pages and embedded payload."""
+    """Verify experiment_book.html builds cleanly with all 13 book pages and embedded payload."""
     from src.build_book import build_book
 
     if not (ROOT / "eval" / "judge_scores.jsonl").exists():
@@ -268,6 +268,10 @@ def test_build_experiment_book(tmp_path: Path) -> None:
         "chart-p9-slice-comparison",
         "chart-p9-win-loss",
         "chart-p9-hybrid-routing",
+        "chart-p08b-loss-curve",
+        "chart-p08b-slice-comparison",
+        "chart-p08b-win-loss",
+        "chart-p08b-family-delta",
         "chart-appc-judge-human",
         "chart-appc-slice-deltas",
         "chart-appc-speed-tokens",
@@ -287,7 +291,7 @@ def test_build_experiment_book(tmp_path: Path) -> None:
         "How to Read These Judge Metrics",
     ):
         assert marker in html
-    for page_idx in range(12):
+    for page_idx in range(13):
         assert f'data-page="{page_idx}"' in html
         page_num = page_idx + 1
         assert f'id="page-{page_num}"' in html
@@ -306,6 +310,15 @@ def test_build_experiment_book(tmp_path: Path) -> None:
     assert "judge_qwen35" in payload["calibration"]["audit_items"][0]
     assert "model_comparison" in payload
     assert payload["model_comparison"]["win_loss"]["overall"]["n"] == 120
+    assert payload["qwen08_comparison"]["labels"]["base"] == "qwen3.5:0.8b-mlx"
+    assert payload["qwen08_comparison"]["labels"]["ft"] == "qwen3.5-qlora:0.8b"
+    assert payload["qwen08_comparison"]["labels"]["judge"] == "qwen3.5:9b"
+    assert payload["qwen08_comparison"]["bootstrap_cis"]["pooled_all"]["delta_mean"] == pytest.approx(0.325)
+    assert payload["qwen08_comparison"]["bootstrap_cis"]["pooled_all"]["statistically_significant"] is True
+    assert payload["qwen08_comparison"]["win_loss"]["overall"]["n"] == 120
+    assert "paired_items" not in payload["qwen08_comparison"]
+    assert payload["qwen08_training"]["selected_checkpoint"]["selected_iter"] == 600
+    assert payload["qwen08_training"]["manifest"]["config"]["batch_size"] == 1
 
 
 def test_judge_comparison_artifacts() -> None:
@@ -357,6 +370,19 @@ def test_default_think_setting() -> None:
     assert default_think_setting("qwen3.5:9b-mlx") is False
     assert default_think_setting("qwen3.5:9b") is False
     assert default_think_setting("qwen2.5:7b") is None
+
+
+def test_generator_think_setting() -> None:
+    """Verify generator think defaults and that think blocks are stripped from answers."""
+    from src.baselines import _strip_think, generator_think_setting
+
+    assert generator_think_setting("qwen3.5:0.8b-mlx") is False
+    assert generator_think_setting("qwen3.5:9b") is False
+    assert generator_think_setting("gemma4:e2b-mlx") is False
+    assert generator_think_setting("gemma4-qlora:e2b") is False
+    assert generator_think_setting("llama3.2:3b") is None
+    assert generator_think_setting("qwen2.5:7b") is None
+    assert _strip_think("<think>\nhidden reasoning\n</think>\nThe answer.") == "The answer."
 
 
 def test_quadratic_weighted_kappa() -> None:

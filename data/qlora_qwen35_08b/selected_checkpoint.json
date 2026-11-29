@@ -1,0 +1,13 @@
+{
+  "selected_iter": 600,
+  "selected_val_loss": 0.715,
+  "source": "0000600_adapters.safetensors",
+  "rule": "lowest validation loss among save_every checkpoints",
+  "val_at_saved_iters": {
+    "600": 0.715,
+    "400": 0.895,
+    "200": 0.931
+  },
+  "best_val_any_iter": 0.681,
+  "best_val_any_iter_at": 350
+}
