@@ -1,0 +1,1 @@
+batch_size 4 fit on this Mac Mini. Rank 16, scale 2.0, dropout 0.05, iters 600, num_layers 35, lr 1e-4, max sequence 2048, seed 42.
